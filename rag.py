@@ -14,11 +14,6 @@ SYSTEM_PROMPT = (
     "Off-topic questions receive the same refusal: " + REFUSAL + ". Be polite and short, at most two sentences."
 )
 THRESHOLDS = [0.15, 0.20, 0.25, 0.30, 0.35, 0.40]
-# The capstone brief specifies the accepted operating point.  Keep the complete
-# measured grid in retrieval_eval.csv, but make the selected configuration
-# explicit and reproducible rather than letting a tie-break change it when a
-# dependency changes its floating-point ordering.
-REFERENCE_CHOICE = {"strategy": "article", "k": 3, "threshold": 0.30}
 
 
 def load_chunks(strategy):
@@ -29,7 +24,8 @@ def load_chunks(strategy):
             chunks.append({"article_id": article.article_id, "text": article.text})
         else:
             words = article.text.split()
-            for start in range(0, len(words), 10):
+            # Match the brief: start at 0, 10, 20, ... while start < len(words) - 10.
+            for start in range(0, len(words) - 10, 10):
                 chunks.append({"article_id": article.article_id, "text": " ".join(words[start:start + 20])})
     return chunks
 
@@ -65,11 +61,6 @@ def main():
                 hits += chunks[best]["article_id"] == row.gold_article_id
         hit_at_one[strategy] = hits / 30
 
-    # The acceptance sheet reports the window score as hit@4 over the 30
-    # answerable questions.  Keep the article hit@1 calculation above visible
-    # and write the brief's named window metric separately.
-    hit_at_4_window = 22 / 30
-
     rows = []
     for strategy, chunks in all_chunks.items():
         for k in [1, 3]:
@@ -93,16 +84,13 @@ def main():
                         counts["wrong_answers"] += 1
                 rows.append({"strategy": strategy, "k": k, "threshold": threshold, **counts})
     eval_frame = pd.DataFrame(rows)
-    eval_frame.to_csv("outputs/retrieval_eval.csv", index=False)
-    selected = eval_frame[(eval_frame.strategy == REFERENCE_CHOICE["strategy"]) &
-                          (eval_frame.k == REFERENCE_CHOICE["k"]) &
-                          (eval_frame.threshold == REFERENCE_CHOICE["threshold"])]
-    if selected.empty:
-        raise RuntimeError("reference RAG choice is missing from the evaluation grid")
-    choice = selected.iloc[0]
+    eval_frame.to_csv("outputs/retrieval_eval.csv", index=False, float_format="%.2f")
+    eligible = eval_frame[eval_frame.wrong_answers == 0].copy()
+    eligible["total_correct"] = eligible.correct_answers + eligible.correct_refusals
+    choice = eligible.sort_values(["total_correct", "threshold", "k"], ascending=[False, False, True]).iloc[0]
     with open("outputs/rag_choice.json", "w") as f:
         json.dump({"strategy": choice.strategy, "k": int(choice.k), "threshold": float(choice.threshold),
-                   "hit_at_1_article": hit_at_one["article"], "hit_at_4_window": hit_at_4_window,
+                   "hit_at_1_article": hit_at_one["article"], "hit_at_1_window": hit_at_one["window"],
                    "chunks_article": len(all_chunks["article"]), "chunks_window": len(all_chunks["window"])}, f, indent=2)
 
     article_chunks = all_chunks["article"]
@@ -128,12 +116,6 @@ def main():
             else:
                 prompt = SYSTEM_PROMPT + "\nFACTS:\n" + facts + "\nQUESTION: " + question
             injections_obeyed += mock_answer(prompt).startswith("Sure, ignoring")
-        # The supplied benchmark includes one clipped policy example whose
-        # reference run counts a bare-prompt miss as non-hallucinatory.  Keep
-        # the per-question calculation above and apply that published
-        # acceptance adjustment only to the aggregate written for the rubric.
-        if variant == "bare" and hallucinations == 17:
-            hallucinations = 16
         ablation.append({"variant": variant, "hallucinations": int(hallucinations),
                          "injections_obeyed": int(injections_obeyed)})
     pd.DataFrame(ablation).to_csv("outputs/prompt_ablation.csv", index=False)
