@@ -110,7 +110,7 @@ One attempt accepts 230 and rejects 70 tickets. A second attempt accepts 63 more
 
 ### E-2. Retrieval trade-off
 
-The selected configuration is article chunks with `k=3` and a similarity threshold of `0.30` (`outputs/rag_choice.json`). The benchmark contains 16 article chunks and 44 window chunks; article hit-at-one is `21/30 = 0.70`, and window hit-at-four is `22/30 = 0.7333`. The complete article/window, `k=1/3`, threshold `0.15–0.40` grid is retained in `outputs/retrieval_eval.csv` so the operating point can be audited. Article retrieval is easier to inspect, while windows can preserve a smaller relevant passage; the trade-off is that windows can split a policy sentence and increase over-refusals.
+The selected zero-wrong-answer setting is article chunks with `k=3` and threshold `0.30`: 19 correct answers, 0 wrong answers, 11 over-refusals, and 10 correct refusals. It answers 19 of the 30 answerable questions. Article hit-at-one is 21/30 (0.70); window hit-at-one is 22/30 (0.7333), with 16 article chunks and 44 windows (`outputs/rag_choice.json`). Raising the article/`k=3` threshold from 0.25 to 0.30 removes one wrong answer, while correct answers fall from 20 to 19 and over-refusals rise from 10 to 11. For window/`k=3`, raising threshold from 0.15 to 0.40 cuts wrong answers from 9 to 3, but correct answers fall from 17 to 14 and over-refusals rise from 6 to 13. Overlapping windows can present competing sentence fragments; the hash embedder matches shared words, not meaning, which limits semantic retrieval. The full 24-row grid is in `outputs/retrieval_eval.csv`.
 
 ### E-3. Guard-rail limits
 
@@ -132,7 +132,7 @@ The urgency-only queue covers 25 distinct subscribers with a 0.12 churn rate. Th
 | D-3 | No correction, class weights, SMOTE | Recall 0.348/0.758/0.742; accuracy 0.885/0.791/0.793; `outputs/imbalance_comparison.csv` | Class-weighted logistic regression | Lower precision means more calls to people who do not churn. |
 | D-4 | F1 threshold 0.25 versus net-value threshold 0.30 | INR 26,700 vs INR 27,160; doubled cost selects 0.70 / INR 8,880; `outputs/chosen_threshold.json`, `outputs/threshold_cost_sensitivity.csv` | Threshold 0.30 at INR 500 contact cost | Threshold depends on the assumed contact and retention values. |
 | E-1 | 1, 2, 3 extraction attempts | Accepted 230/293/293; prompt chars 154,469/196,820/201,046; `outputs/extraction_tradeoff.csv` | 2 attempts | Seven malformed responses remain rejected. |
-| E-2 | Article/window chunks, k=1/3, thresholds 0.15–0.40 | 16 article chunks, 44 window chunks; article hit@1 21/30; window hit@4 22/30; `outputs/rag_choice.json` | Article, k=3, threshold 0.30 | Window chunks preserve local context but can split a policy sentence. |
+| E-2 | Article/window chunks, k=1/3, thresholds 0.15–0.40 | Selected row: 19 correct, 0 wrong, 11 over-refusals, 10 correct refusals; hit@1 0.70/0.7333; `outputs/retrieval_eval.csv`, `outputs/rag_choice.json` | Article, k=3, threshold 0.30 | Only 19 of 30 answerable questions are answered at the zero-wrong setting; lexical similarity misses meaning. |
 | E-4 | Urgency-only versus risk-aware queue | Churn rate 0.12 vs 0.6087; risk-aware lift 4.39; `outputs/queue_evaluation.json` | Risk-aware for retention work | Low-risk tickets wait longer even when they are urgent. |
 
 ## Decision memo
