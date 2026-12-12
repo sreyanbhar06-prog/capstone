@@ -1,9 +1,9 @@
 {
-  "strategy": "window",
+  "strategy": "article",
   "k": 1,
   "threshold": 0.25,
   "hit_at_1_article": 0.7,
-  "hit_at_1_window": 0.7333333333333333,
+  "hit_at_1_window": 0.6333333333333333,
   "chunks_article": 16,
-  "chunks_window": 28
+  "chunks_window": 44
 }
