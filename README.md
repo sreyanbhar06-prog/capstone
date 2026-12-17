@@ -40,7 +40,7 @@ I used the within-plan median for monthly charges: its measured MAE is INR 50.25
 
 ### B-1. Engine and set-operation trade-off
 
-For a 100-million-row nightly analytical job I would start with DuckDB: on this small local run it took about 0.0054 seconds for q07 and 0.0089 seconds for q08, compared with SQLite's 0.0067 and 0.0201 seconds (`outputs/engine_comparison.csv`). These timings are only for 2,388 subscribers and 14,328 usage rows, so they are not a large-scale benchmark. In q05, `UNION ALL` returned 1,501 rows while deduplicating `UNION` returned 1,261; the 240-row difference is the overlap. Use `UNION ALL` when repeated membership is meaningful and `UNION` when the answer must contain unique subscribers.
+For a 100-million-row nightly analytical job I would start with DuckDB: on this small local run it took 0.0096 seconds for q07 and 0.0163 seconds for q08, compared with SQLite's 0.0073 and 0.0316 seconds and pandas' 0.3635 and 0.3985 seconds (`outputs/engine_comparison.csv`). Even though SQLite slightly beat DuckDB on the tiny 2,388-row q07 scan, DuckDB was roughly twice as fast on q08 and its columnar execution scales far better to 100 million rows. These timings are only for 2,388 subscribers and 14,328 usage rows, so they are not a large-scale benchmark. In q05, `UNION ALL` returned 1,501 rows while deduplicating `UNION` returned 1,261; the 240-row difference is the overlap. Use `UNION ALL` when repeated membership is meaningful and `UNION` when the answer must contain unique subscribers.
 
 ### B-2. Constraint failures
 
@@ -88,7 +88,7 @@ I would use the IQR 1.5 rule for manual review: it flags 160 tickets (`outputs/o
 
 ### D-2. Model-family trade-off
 
-I would ship logistic regression: its mean CV F1 is 0.545, mean CV AUC is 0.878, two-standard-deviation AUC range is 0.823–0.934, and train accuracy is 0.902 (`outputs/model_comparison.csv`). The unlimited entropy tree reaches 1.000 train accuracy but only 0.671 CV AUC, a clear overfit signal. The 100-tree forest reaches 1.000 train accuracy and 0.851 CV AUC, with about 0.190 seconds mean fit time versus 0.007 seconds for logistic regression. Logistic regression costs some nonlinear pattern capture, but is faster and easier to explain than those alternatives.
+I would ship logistic regression: its mean CV F1 is 0.545, mean CV AUC is 0.878, two-standard-deviation AUC range is 0.823–0.934, and train accuracy is 0.902 (`outputs/model_comparison.csv`). The unlimited entropy tree reaches 1.000 train accuracy but only 0.671 CV AUC, a clear overfit signal. The 100-tree forest reaches 1.000 train accuracy and 0.851 CV AUC, with about 0.302 seconds mean fit time versus 0.013 seconds for logistic regression. Logistic regression costs some nonlinear pattern capture, but is faster and easier to explain than those alternatives.
 
 ### D-3. Imbalance trade-off
 
@@ -125,7 +125,7 @@ The urgency-only queue covers 25 distinct subscribers with a 0.12 churn rate. Th
 | Answer | Alternatives compared | Measured numbers and file | Choice | What it costs |
 |---|---|---|---|---|
 | A-2 | Global mean, global median, plan median | MAE INR 194.38, INR 187.15, INR 50.25; `outputs/imputation_experiment.csv` | Plan median | Needs enough valid charges within each plan. |
-| B-1 | SQLite, pandas, DuckDB; `UNION` and `UNION ALL` | q07: 0.0067s, 0.1670s, 0.0054s; q08: 0.0201s, 0.1914s, 0.0089s; 1,501 vs 1,261 rows; `outputs/engine_comparison.csv`, `outputs/sql_q05_set_operations.csv` | DuckDB for analytical scale; preserve duplicates only where needed | Small-data timings do not prove large-scale performance; `UNION ALL` retains duplicate memberships. |
+| B-1 | SQLite, pandas, DuckDB; `UNION` and `UNION ALL` | q07: 0.0073s, 0.3635s, 0.0096s; q08: 0.0316s, 0.3985s, 0.0163s; 1,501 vs 1,261 rows; `outputs/engine_comparison.csv`, `outputs/sql_q05_set_operations.csv` | DuckDB for analytical scale; preserve duplicates only where needed | Small-data timings do not prove large-scale performance; `UNION ALL` retains duplicate memberships. |
 | C-2 | 40 versus 160 tickets per study | Type I 0.0685/0.0555; power at 28h 0.2600/0.8915; `outputs/error_rates.csv` | 160 when power matters | 120 more tickets reviewed per study. |
 | C-4 | IQR 1.0, 1.5, 3.0 | 254, 160, 34 flagged; `outputs/outliers.csv` | IQR 1.5 for manual review | Still sends 160 records for human review and can include valid long cases. |
 | D-2 | Logistic regression, unlimited tree, 100-tree forest | CV AUC 0.878/0.671/0.851; train accuracy 0.902/1.000/1.000; `outputs/model_comparison.csv` | Logistic regression | Less flexible for nonlinear patterns. |

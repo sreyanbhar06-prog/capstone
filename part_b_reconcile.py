@@ -57,7 +57,7 @@ def pandas_answers(subs, plans, tickets, usage):
     u["usage_change_pct"] = ((u.data_gb - u.sep_gb) * 100 / u.sep_gb).round(2)
     u["usage_3m_avg_gb"] = g.data_gb.transform(lambda s: s.rolling(3, min_periods=1).mean()).round(2)
     q8 = u[u.month == "2026-10"][["subscriber_id", "data_gb", "sep_gb", "usage_change_pct", "usage_3m_avg_gb"]].copy()
-    q8.columns = ["subscriber_id", "oct_gb", "sep_gb", "usage_change_pct", "usage_3m_avg_gb"]
+    q8.columns = ["subscriber_id", "usage_oct_gb", "usage_sep_gb", "usage_change_pct", "usage_3m_avg_gb"]
     q8 = q8.reset_index(drop=True)
     return {"q02_plan_summary": q2, "q03_plan_leftjoin": q3,
             "q05_set_operations": q5, "q07_top_per_city": q7, "q08_usage_trend": q8}
@@ -80,7 +80,7 @@ def main():
         "q03_plan_leftjoin": ["plan_id", "plan_name", "subscribers"],
         "q05_set_operations": ["n_union_all", "n_union", "n_intersect", "n_billing_only"],
         "q07_top_per_city": ["city", "subscriber_id", "monthly_charges_inr", "row_num", "rnk", "dense_rnk", "city_avg_charges_inr"],
-        "q08_usage_trend": ["subscriber_id", "oct_gb", "sep_gb", "usage_change_pct", "usage_3m_avg_gb"],
+        "q08_usage_trend": ["subscriber_id", "usage_oct_gb", "usage_sep_gb", "usage_change_pct", "usage_3m_avg_gb"],
     }
     reconciliation = []
     for name in sql_names:
@@ -101,8 +101,14 @@ def main():
                            "rows_other": len(q7_duck), "match": same(sql_frames["q07_top_per_city"], q7_duck, cols["q07_top_per_city"])})
     pd.DataFrame(reconciliation).to_csv(OUT + "sql_pandas_reconciliation.csv", index=False)
 
+    q1_unpaged_sql = (
+        open("queries.sql", encoding="utf-8").read()
+        .split("-- name: q01_filter\n", 1)[1].split("-- name:", 1)[0]
+        .split("LIMIT")[0].strip().rstrip(";")
+    )
+    q1_unpaged_count = len(pd.read_sql_query(q1_unpaged_sql, con))
     with open(OUT + "q01_unpaged_rows.txt", "w", encoding="utf-8") as f:
-        f.write(str(len(subs[subs.city.isin(["Delhi", "Pune"]) & subs.monthly_charges_inr.between(600, 900) & subs.name.str.startswith("A")])) + "\n")
+        f.write(str(q1_unpaged_count) + "\n")
 
     timings = []
     for query_name, frame in [("q07_top_per_city", subs), ("q08_usage_trend", usage)]:

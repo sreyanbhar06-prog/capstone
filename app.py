@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 
 @st.cache_resource
 def chunk_store():
-    return load_chunks("article")
+    return load_chunks(rag_configuration()["strategy"])
 
 
 @st.cache_resource

@@ -1,5 +1,5 @@
 -- name: q01_filter
-SELECT name, subscriber_id, city, monthly_charges_inr
+SELECT subscriber_id, name, city, monthly_charges_inr
 FROM subscribers
 WHERE city IN ('Delhi', 'Pune')
   AND monthly_charges_inr BETWEEN 600 AND 900
@@ -44,13 +44,13 @@ SELECT (SELECT COUNT(*) FROM billing) + (SELECT COUNT(*) FROM router) AS n_union
 
 -- name: q06_slow_billing
 WITH per_subscriber AS (
-    SELECT subscriber_id, COUNT(*) AS closed_billing_tickets,
+    SELECT subscriber_id, COUNT(*) AS n_tickets,
            AVG(resolution_hours) AS avg_hours
     FROM tickets
     WHERE category = 'billing' AND resolution_hours IS NOT NULL
     GROUP BY subscriber_id
 )
-SELECT subscriber_id, closed_billing_tickets, ROUND(avg_hours, 1) AS avg_hours
+SELECT subscriber_id, n_tickets, ROUND(avg_hours, 1) AS avg_hours
 FROM per_subscriber
 WHERE avg_hours > (SELECT AVG(resolution_hours) FROM tickets WHERE category='billing' AND resolution_hours IS NOT NULL)
 ORDER BY avg_hours DESC, subscriber_id
@@ -78,13 +78,13 @@ WITH ordered AS (
            AVG(data_gb) OVER (PARTITION BY subscriber_id ORDER BY month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS usage_3m_avg_gb
     FROM monthly_usage
 ), october AS (
-    SELECT subscriber_id, data_gb AS oct_gb, prev_gb AS sep_gb,
+    SELECT subscriber_id, data_gb AS usage_oct_gb, prev_gb AS usage_sep_gb,
            CASE WHEN prev_gb IS NULL OR prev_gb = 0 THEN NULL
                 ELSE ROUND(100.0 * (data_gb - prev_gb) / prev_gb, 2) END AS usage_change_pct,
            ROUND(usage_3m_avg_gb, 2) AS usage_3m_avg_gb
     FROM ordered WHERE month = '2026-10'
 )
-SELECT subscriber_id, oct_gb, sep_gb, usage_change_pct, usage_3m_avg_gb
+SELECT subscriber_id, usage_oct_gb, usage_sep_gb, usage_change_pct, usage_3m_avg_gb
 FROM october ORDER BY subscriber_id;
 
 -- name: q09_features
